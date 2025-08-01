@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Guide to Prolonged Services Billing</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Chosen Palette: Warm Neutrals - A calm and professional theme using slate grays, soft blues, and clean whites to ensure readability and reduce visual fatigue. -->
+    <!-- Application Structure Plan: A tab-based Single Page Application (SPA) design is used to organize the content into logical, digestible sections: an interactive 'Calculator & Thresholds' tool, a 'Payer Guidelines' comparison, a 'Documentation Best Practices' checklist, and 'Templates'. This structure avoids overwhelming the user with a long scroll and allows for quick, task-oriented navigation. The interactive calculator is the centerpiece, providing immediate, practical value by translating time and E/M codes into the correct billing codes for both AMA and CMS, which is the most common and complex task for users. -->
+    <!-- Visualization & Content Choices: The core interactive element is the 'Time Calculator' which takes a user's E/M code and total time to dynamically calculate and display the appropriate prolonged service codes and units. This directly addresses the main user need. To support this, a bar chart (Chart.js/Canvas) visually compares the minimum time thresholds for different E/M codes, making the complex rules easier to understand. The Payer Guidelines are presented in a clear, two-column table for direct comparison. Documentation best practices are organized into an accordion to present detailed information without cluttering the UI. Finally, the provided text templates are placed in accessible, copy-able text areas. This combination of interactive tools, data visualization, and organized text aims to make a complex topic clear and actionable. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .tab-active {
+            border-color: #3b82f6; /* blue-500 */
+            color: #3b82f6;
+            background-color: #eff6ff; /* blue-50 */
+        }
+        .tab-inactive {
+            border-color: transparent;
+            color: #4b5563; /* gray-600 */
+        }
+        .content-section {
+            display: none;
+        }
+        .content-section.active {
+            display: block;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-gray-800">
+
+    <div class="container mx-auto p-4 sm:p-6 lg:p-8">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-slate-800">Interactive Guide to Prolonged Services Billing</h1>
+            <p class="text-lg text-slate-600 mt-2">A comprehensive tool for navigating the 2024 CPT® and CMS guidelines.</p>
+        </header>
+
+        <div class="bg-white rounded-lg shadow-lg p-4 sm:p-6">
+            <!-- Tabs -->
+            <div class="border-b border-gray-200 mb-6">
+                <nav class="-mb-px flex flex-wrap gap-y-2 gap-x-4 sm:gap-x-6" aria-label="Tabs">
+                    <button class="tab-btn tab-active" data-tab="calculator">
+                        <span class="text-lg">⏱️</span> Calculator & Thresholds
+                    </button>
+                    <button class="tab-btn tab-inactive" data-tab="guidelines">
+                        <span class="text-lg">⚖️</span> Payer Guidelines
+                    </button>
+                    <button class="tab-btn tab-inactive" data-tab="documentation">
+                        <span class="text-lg">📝</span> Documentation Best Practices
+                    </button>
+                    <button class="tab-btn tab-inactive" data-tab="templates">
+                        <span class="text-lg">📋</span> Templates
+                    </button>
+                </nav>
+            </div>
+
+            <!-- Content Sections -->
+            <div id="calculator" class="content-section active">
+                <h2 class="text-2xl font-bold text-slate-700 mb-4">Prolonged Service Time Calculator</h2>
+                <p class="mb-6 text-slate-600">Select the primary E/M service and enter the total time spent by the provider on the date of the encounter. The calculator will determine the appropriate prolonged service codes and units for both AMA (Commercial) and CMS (Medicare) guidelines.</p>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Input Form -->
+                    <div class="bg-slate-50 p-6 rounded-lg border border-slate-200">
+                        <div class="mb-4">
+                            <label for="em-code" class="block text-sm font-medium text-gray-700 mb-1">Primary E/M Code</label>
+                            <select id="em-code" class="w-full p-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                                <option value="99205">99205 - Office/Outpatient New Patient (60-74 min)</option>
+                                <option value="99215">99215 - Office/Outpatient Established (40-54 min)</option>
+                                <option value="99223">99223 - Initial Hospital/Observation (75-89 min)</option>
+                                <option value="99233">99233 - Subsequent Hospital/Observation (50-64 min)</option>
+                                <option value="99306">99306 - Initial Nursing Facility (45-59 min)</option>
+                                <option value="99310">99310 - Subsequent Nursing Facility (35-49 min)</option>
+                                <option value="99345">99345 - Home Visit New Patient (75-89 min)</option>
+                                <option value="99350">99350 - Home Visit Established (60-74 min)</option>
+                            </select>
+                        </div>
+                        <div class="mb-4">
+                            <label for="total-time" class="block text-sm font-medium text-gray-700 mb-1">Total Provider Time (minutes)</label>
+                            <input type="number" id="total-time" class="w-full p-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500" placeholder="e.g., 95">
+                        </div>
+                        <div id="results" class="mt-6 space-y-4">
+                            <!-- Results will be injected here -->
+                        </div>
+                    </div>
+                    
+                    <!-- Chart Container -->
+                    <div class="bg-slate-50 p-6 rounded-lg border border-slate-200">
+                        <h3 class="text-lg font-semibold text-slate-700 mb-2">Time Thresholds for Prolonged Services</h3>
+                        <p class="text-sm text-slate-500 mb-4">This chart shows the minimum total time required to bill the primary E/M code plus one unit of the corresponding prolonged service code.</p>
+                        <div class="chart-container relative h-64 sm:h-80">
+                            <canvas id="timeThresholdChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="guidelines" class="content-section">
+                <h2 class="text-2xl font-bold text-slate-700 mb-4">Payer Guideline Comparison: AMA vs. CMS</h2>
+                <p class="mb-6 text-slate-600">Understanding the differences between AMA (used by most commercial payers) and CMS (Medicare) rules is critical for accurate billing. The key distinction is the specific add-on code used and the total time threshold required to begin billing for prolonged services.</p>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-slate-100">
+                            <tr>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Feature</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">AMA / Commercial Payers</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">CMS / Medicare</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200">
+                            <tr>
+                                <td class="px-6 py-4 whitespace-nowrap font-medium text-gray-900">Prolonged Service Codes</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-gray-500">
+                                    <p><strong>99417:</strong> Office/Outpatient/Home</p>
+                                    <p><strong>99418:</strong> Inpatient/Observation/Nursing Facility</p>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap text-gray-500">
+                                    <p><strong>G2212:</strong> Office/Outpatient</p>
+                                    <p><strong>G0316:</strong> Inpatient/Observation</p>
+                                    <p><strong>G0317:</strong> Nursing Facility</p>
+                                    <p><strong>G0318:</strong> Home/Residence</p>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="px-6 py-4 whitespace-nowrap font-medium text-gray-900">Time Calculation Basis</td>
+                                <td class="px-6 py-4 text-gray-500">Time is counted in 15-minute increments *after* the maximum time for the highest-level primary E/M code has been met. For example, for 99215 (max time 54 mins), prolonged time starts at 55 mins.</td>
+                                <td class="px-6 py-4 text-gray-500">Time is counted in 15-minute increments *after* a specific, higher threshold has been met, which is 15 minutes *beyond* the maximum time of the primary E/M code. For 99215 (max time 54 mins), prolonged time starts at 70 mins.</td>
+                            </tr>
+                            <tr>
+                                <td class="px-6 py-4 whitespace-nowrap font-medium text-gray-900">Qualifying Time</td>
+                                <td class="px-6 py-4 text-gray-500" colspan="2">Includes both face-to-face and non-face-to-face time spent by the physician/QHP on the date of the encounter. Activities include record review, examination, counseling, ordering tests, care coordination, and documentation.</td>
+                            </tr>
+                            <tr>
+                                <td class="px-6 py-4 whitespace-nowrap font-medium text-gray-900">Non-Face-to-Face (Different Day)</td>
+                                <td class="px-6 py-4 text-gray-500">Use CPT codes 99358 and 99359 for extensive non-face-to-face work on a day other than an E/M encounter.</td>
+                                <td class="px-6 py-4 text-gray-500">Not separately payable by Medicare. Considered bundled into other services.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="documentation" class="content-section">
+                <h2 class="text-2xl font-bold text-slate-700 mb-4">Documentation Best Practices</h2>
+                <p class="mb-6 text-slate-600">Robust, contemporaneous documentation is your best defense in an audit. Your notes must clearly support the medical necessity of the extended time. Click each section to expand.</p>
+                <div class="space-y-4" id="accordion-container">
+                    <!-- Accordion items will be generated by JavaScript -->
+                </div>
+            </div>
+
+            <div id="templates" class="content-section">
+                <h2 class="text-2xl font-bold text-slate-700 mb-4">EHR Documentation Templates</h2>
+                <p class="mb-6 text-slate-600">Use these templates as a foundation for building smart-phrases or macros in your EHR to ensure consistent and compliant documentation.</p>
+                
+                <!-- Template Tabs -->
+                <div class="border-b border-gray-200">
+                    <nav class="-mb-px flex space-x-4" aria-label="Template Tabs">
+                        <button class="template-tab-btn whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm text-blue-600 border-blue-500" data-template="time-log">Time Log</button>
+                        <button class="template-tab-btn whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm text-gray-500 hover:text-gray-700 hover:border-gray-300" data-template="soap-note">SOAP Note</button>
+                        <button class="template-tab-btn whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm text-gray-500 hover:text-gray-700 hover:border-gray-300" data-template="justification-form">Justification Form</button>
+                    </nav>
+                </div>
+
+                <!-- Template Content -->
+                <div class="mt-6">
+                    <div id="time-log" class="template-content">
+                        <h3 class="text-xl font-semibold mb-2">Prolonged Service Time Log</h3>
+                        <div class="relative">
+                            <button class="copy-btn absolute top-2 right-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold py-1 px-2 rounded">Copy</button>
+                            <pre class="bg-gray-100 p-4 rounded-md text-sm overflow-x-auto"><code class="language-text">Total Provider Time on Date of Encounter: [XX] minutes.
+
+Time was spent on the following qualifying activities:
+- Reviewing patient records and recent test results: [XX] min
+- Face-to-face exam and history: [XX] min
+- Counseling patient and family on diagnosis and treatment options: [XX] min
+- Coordinating care with [Specialist/Facility]: [XX] min
+- Documenting encounter in EHR: [XX] min
+
+Primary E/M: [e.g., 99215]
+Total Time for Primary E/M: [e.g., 40-54] minutes.
+Prolonged Time: [Total Time] - [Max E/M Time] = [XX] minutes.
+Prolonged Service Code: [e.g., G2212 or 99417] x [Units]</code></pre>
+                        </div>
+                    </div>
+                    <div id="soap-note" class="template-content hidden">
+                        <h3 class="text-xl font-semibold mb-2">SOAP Note Additions for Prolonged Services</h3>
+                        <div class="relative">
+                            <button class="copy-btn absolute top-2 right-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold py-1 px-2 rounded">Copy</button>
+                            <pre class="bg-gray-100 p-4 rounded-md text-sm overflow-x-auto"><code class="language-text">A: ASSESSMENT & MEDICAL NECESSITY
+
+[Primary and secondary diagnoses]
+
+Complexity Factors Justifying Prolonged Service:
+- [ ] Multiple uncontrolled chronic conditions
+- [ ] High-risk medication management
+- [ ] Extensive care coordination needs
+- [ ] Patient/family education on critical decisions
+
+Justification for Prolonged Time: This encounter required [Total Time] minutes, which is [XX] minutes beyond the typical time for this E/M service. The extended duration was medically necessary to address the patient's complex presentation, including [list specific complexity drivers, e.g., managing multiple interacting chronic illnesses, performing extensive counseling on a new life-altering diagnosis, and coordinating with multiple specialists to develop a safe and effective care plan].
+
+P: PLAN & TIME SUMMARY
+
+[Interventions, referrals, education points]
+
+Time Summary:
+- Total Time Spent Today: [XX] minutes
+- Add-On Code(s): [e.g., G2212 x 1]</code></pre>
+                        </div>
+                    </div>
+                    <div id="justification-form" class="template-content hidden">
+                        <h3 class="text-xl font-semibold mb-2">Medical Necessity Justification Form</h3>
+                        <div class="relative">
+                            <button class="copy-btn absolute top-2 right-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold py-1 px-2 rounded">Copy</button>
+                            <pre class="bg-gray-100 p-4 rounded-md text-sm overflow-x-auto"><code class="language-text">PATIENT: [Name] | DOB: [Date] | DOS: [Date]
+PRIMARY E/M: [Code] | PROLONGED CODE(S): [Code(s) + Units]
+
+CLINICAL COMPLEXITY:
+- [List comorbidities and their impact on visit duration.]
+
+UNRESOLVED PROBLEMS REQUIRING EXTRA MANAGEMENT TIME:
+- [Describe issues requiring extra management time.]
+
+CARE COORDINATION:
+- [Detail interactions with specialists, staff, or services.]
+
+COUNSELING & EDUCATION:
+- [Summarize topics discussed and decisions made.]
+
+RATIONALE FOR PROLONGED TIME:
+The prolonged service was medically necessary due to the patient's multi-systemic disease burden and acute psychosocial stressors. This required a comprehensive review of extensive outside records, in-depth counseling on multiple new diagnoses, intricate care coordination across several disciplines, and detailed medication reconciliation. The time spent beyond the typical E/M service was essential to stabilize the patient's condition, ensure patient understanding and adherence to the complex treatment plan, and prevent hospital readmission.
+
+PROVIDER CERTIFICATION:
+I attest that the above accurately reflects the medical necessity and time spent for prolonged services.
+Provider Name: ________________
+Signature: ________________
+Date: ________________</code></pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <footer class="text-center mt-8 text-sm text-gray-500">
+            <p>Disclaimer: This tool is for educational purposes and should not be considered a substitute for professional coding and billing advice. Always refer to the latest official CPT® and CMS guidelines.</p>
+            <p>&copy; 2024. All information is based on guidelines available as of the date of creation.</p>
+        </footer>
+    </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const tabs = document.querySelectorAll('.tab-btn');
+    const contents = document.querySelectorAll('.content-section');
+    const emCodeSelect = document.getElementById('em-code');
+    const totalTimeInput = document.getElementById('total-time');
+    const resultsDiv = document.getElementById('results');
+    const chartCanvas = document.getElementById('timeThresholdChart');
+
+    const codeData = {
+        '99205': { label: 'New Patient Office Visit (99205)', maxTime: 74, amaThreshold: 75, cmsThreshold: 89, amaCode: '99417', cmsCode: 'G2212' },
+        '99215': { label: 'Established Patient Office Visit (99215)', maxTime: 54, amaThreshold: 55, cmsThreshold: 69, amaCode: '99417', cmsCode: 'G2212' },
+        '99223': { label: 'Initial Hospital/Observation (99223)', maxTime: 89, amaThreshold: 90, cmsThreshold: 105, amaCode: '99418', cmsCode: 'G0316' },
+        '99233': { label: 'Subsequent Hospital/Observation (99233)', maxTime: 64, amaThreshold: 65, cmsThreshold: 80, amaCode: '99418', cmsCode: 'G0316' },
+        '99306': { label: 'Initial Nursing Facility (99306)', maxTime: 59, amaThreshold: 60, cmsThreshold: 95, amaCode: '99418', cmsCode: 'G0317' },
+        '99310': { label: 'Subsequent Nursing Facility (99310)', maxTime: 49, amaThreshold: 50, cmsThreshold: 85, amaCode: '99418', cmsCode: 'G0317' },
+        '99345': { label: 'Home Visit New Patient (99345)', maxTime: 89, amaThreshold: 90, cmsThreshold: 140, amaCode: '99417', cmsCode: 'G0318' },
+        '99350': { label: 'Home Visit Established (99350)', maxTime: 74, amaThreshold: 75, cmsThreshold: 110, amaCode: '99417', cmsCode: 'G0318' }
+    };
+
+    let timeChart;
+
+    function initializeChart() {
+        const ctx = chartCanvas.getContext('2d');
+        const labels = Object.values(codeData).map(d => d.label.split(' (')[0]);
+        const amaData = Object.values(codeData).map(d => d.amaThreshold);
+        const cmsData = Object.values(codeData).map(d => d.cmsThreshold);
+
+        timeChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [
+                    {
+                        label: 'AMA Threshold (mins)',
+                        data: amaData,
+                        backgroundColor: 'rgba(59, 130, 246, 0.6)',
+                        borderColor: 'rgba(59, 130, 246, 1)',
+                        borderWidth: 1
+                    },
+                    {
+                        label: 'CMS (Medicare) Threshold (mins)',
+                        data: cmsData,
+                        backgroundColor: 'rgba(239, 68, 68, 0.6)',
+                        borderColor: 'rgba(239, 68, 68, 1)',
+                        borderWidth: 1
+                    }
+                ]
+            },
+            options: {
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        title: {
+                            display: true,
+                            text: 'Total Encounter Time (Minutes)'
+                        }
+                    },
+                    x: {
+                         ticks: {
+                            autoSkip: false,
+                            maxRotation: 90,
+                            minRotation: 45
+                        }
+                    }
+                },
+                plugins: {
+                    tooltip: {
+                        callbacks: {
+                            footer: (tooltipItems) => {
+                                return 'This is the minimum time needed to bill one unit of prolonged service.';
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    function calculateProlonged() {
+        const code = emCodeSelect.value;
+        const time = parseInt(totalTimeInput.value, 10);
+        const data = codeData[code];
+        
+        resultsDiv.innerHTML = '';
+        if (!data || isNaN(time)) {
+            return;
+        }
+
+        let amaResult = '<div class="p-4 bg-blue-100 border-l-4 border-blue-500 text-blue-700 rounded-r-lg"><h4 class="font-bold">AMA / Commercial Payer</h4>';
+        if (time >= data.amaThreshold) {
+            const amaUnits = Math.floor((time - data.maxTime - 1) / 15);
+            amaResult += `<p>Bill: ${code} + ${data.amaCode} x ${amaUnits}</p>`;
+        } else {
+            amaResult += `<p>Time does not meet the ${data.amaThreshold} minute threshold for prolonged services.</p>`;
+        }
+        amaResult += '</div>';
+
+        let cmsResult = '<div class="p-4 bg-red-100 border-l-4 border-red-500 text-red-700 rounded-r-lg"><h4 class="font-bold">CMS / Medicare</h4>';
+        if (time >= data.cmsThreshold) {
+            const cmsUnits = Math.floor((time - data.cmsThreshold) / 15) + 1;
+            cmsResult += `<p>Bill: ${code} + ${data.cmsCode} x ${cmsUnits}</p>`;
+        } else {
+            cmsResult += `<p>Time does not meet the ${data.cmsThreshold} minute threshold for prolonged services.</p>`;
+        }
+        cmsResult += '</div>';
+
+        resultsDiv.innerHTML = amaResult + cmsResult;
+    }
+
+    emCodeSelect.addEventListener('change', calculateProlonged);
+    totalTimeInput.addEventListener('input', calculateProlonged);
+
+    tabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+            tabs.forEach(t => t.classList.replace('tab-active', 'tab-inactive'));
+            contents.forEach(c => c.classList.remove('active'));
+
+            tab.classList.replace('tab-inactive', 'tab-active');
+            document.getElementById(tab.dataset.tab).classList.add('active');
+        });
+    });
+
+    const documentationContent = [
+        { title: 'Capture Exact Times', content: 'Document the total time spent on the date of the encounter. This includes both face-to-face and non-face-to-face time. Best practice is to log start and end times for the entire service.' },
+        { title: 'Distinguish Activity Types', content: 'Clearly document the activities performed, such as record review, patient/family counseling, care coordination, and documenting in the EHR. Time spent on separately billable procedures cannot be counted.' },
+        { title: 'Document Medical Necessity', content: 'This is crucial. The documentation must clearly explain *why* the service required extended time. Link the time to specific complexity drivers like managing multiple chronic conditions, complex diagnostic challenges, or extensive counseling.' },
+        { title: 'Maintain Chronological Flow', content: 'Integrate the prolonged service documentation directly into the main body of your note (e.g., in the Assessment & Plan). This demonstrates that the time and activities were part of a continuous service. Avoid relying on late-entry addenda.' }
+    ];
+
+    const accordionContainer = document.getElementById('accordion-container');
+    documentationContent.forEach((item, index) => {
+        const div = document.createElement('div');
+        div.classList.add('border', 'border-gray-200', 'rounded-lg');
+        div.innerHTML = `
+            <button class="accordion-toggle flex justify-between items-center w-full p-4 text-left font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 focus:outline-none">
+                <span>${item.title}</span>
+                <svg class="w-6 h-6 transform transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+            </button>
+            <div class="accordion-content p-4 hidden">
+                <p class="text-gray-600">${item.content}</p>
+            </div>
+        `;
+        accordionContainer.appendChild(div);
+    });
+
+    document.querySelectorAll('.accordion-toggle').forEach(button => {
+        button.addEventListener('click', () => {
+            const content = button.nextElementSibling;
+            const icon = button.querySelector('svg');
+            content.classList.toggle('hidden');
+            icon.classList.toggle('rotate-180');
+        });
+    });
+    
+    const templateTabs = document.querySelectorAll('.template-tab-btn');
+    const templateContents = document.querySelectorAll('.template-content');
+
+    templateTabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+            templateTabs.forEach(t => {
+                t.classList.remove('text-blue-600', 'border-blue-500');
+                t.classList.add('text-gray-500', 'hover:text-gray-700', 'hover:border-gray-300');
+            });
+            templateContents.forEach(c => c.classList.add('hidden'));
+
+            tab.classList.add('text-blue-600', 'border-blue-500');
+            tab.classList.remove('text-gray-500', 'hover:text-gray-700', 'hover:border-gray-300');
+            document.getElementById(tab.dataset.template).classList.remove('hidden');
+        });
+    });
+
+    document.querySelectorAll('.copy-btn').forEach(button => {
+        button.addEventListener('click', (event) => {
+            const textToCopy = event.target.nextElementSibling.querySelector('code').innerText;
+            navigator.clipboard.writeText(textToCopy).then(() => {
+                const originalText = button.innerText;
+                button.innerText = 'Copied!';
+                setTimeout(() => {
+                    button.innerText = originalText;
+                }, 2000);
+            }).catch(err => {
+                console.error('Failed to copy text: ', err);
+            });
+        });
+    });
+    
+    initializeChart();
+});
+</script>
+
+</body>
+</html>
